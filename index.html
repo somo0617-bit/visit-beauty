@@ -393,6 +393,23 @@ footer{background:#1B2A24;color:rgba(255,255,255,.62);padding:56px 0 40px;font-s
   html{scroll-behavior:auto}
 }
 </style>
+<!-- Google Analytics 4 (GA4) — 익명 사용 통계 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-275HFJ6Q5D"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  window.APP_KEY = 'visit-beauty';
+  gtag('js', new Date());
+  gtag('config', 'G-275HFJ6Q5D', { send_page_view: false });
+  gtag('event', 'page_view', { app_name: window.APP_KEY, page_title: document.title, page_location: location.href });
+  window.gaEvent = function (name, params) {
+    try {
+      var p = { app_name: window.APP_KEY };
+      if (params) { for (var k in params) { if (Object.prototype.hasOwnProperty.call(params, k)) p[k] = params[k]; } }
+      gtag('event', name, p);
+    } catch (e) {}
+  };
+</script>
 </head>
 <body>
 
