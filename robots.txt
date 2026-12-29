@@ -1,2 +1,4 @@
 User-agent: *
-Disallow: /
+Allow: /
+
+Sitemap: https://somo0617-bit.github.io/visit-beauty/sitemap.xml
