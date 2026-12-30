@@ -832,7 +832,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
         <li>가능한 날짜와 요금을 안내드립니다.</li>
         <li>날짜를 정하시면 예약이 끝납니다.</li>
       </ol>
-      <p class="apply-note">평일 09:00–18:00(점심 12:00–13:00) 전화·문자·이메일 상담이 가능합니다. 아래 신청서를 작성해 이메일로 보내주시거나, 전화·문자로 바로 문의하셔도 됩니다.</p>
+      <p class="apply-note">평일 09:00–18:00(점심 12:00–13:00) 전화·문자·이메일 상담이 가능합니다. 아래 신청서를 작성해 바로 접수하시거나, 전화·문자로 문의하셔도 됩니다.</p>
       <div class="partner-box">
         <h3>미용사 파트너를 찾습니다</h3>
         <p>대전·충청 지역에서 함께 방문할 미용사를 찾고 있습니다. 미용사 면허를 가지고, 어르신과 이야기 나누기를 어려워하지 않으시면 좋습니다. 일정과 수익 배분은 면담 때 안내드립니다. 신청서에서 ‘미용사 파트너 문의’를 골라 주세요.</p>
@@ -884,8 +884,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
         <input type="checkbox" id="agree" name="agree">
         <span>상담을 위해 성함·연락처·문의 내용을 수집·이용하는 데 동의합니다. 수집한 정보는 상담 목적으로만 사용하고, 상담이 끝나면 3개월 안에 삭제합니다. <a href="#privacy">개인정보 처리방침</a></span>
       </label>
-      <button type="submit" class="btn btn-solid" id="submitBtn">이메일로 상담 신청</button>
-      <p class="form-hint">버튼을 누르면 작성하신 내용이 담긴 메일이 이메일 앱에서 열립니다. 메일을 보내기 전까지는 신청되지 않습니다.</p>
+      <button type="submit" class="btn btn-solid" id="submitBtn">상담·예약 신청</button>
+      <p class="form-hint">버튼을 누르면 바로 온기로 접수됩니다. 급하신 문의는 전화·문자로 연락해 주세요.</p>
       <div class="form-alt">
         <button type="button" class="btn btn-outline" id="copyBtn">내용 복사하기</button>
       </div>
@@ -940,12 +940,24 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 <script>
 /* =========================================================
    CONFIG — 상담 접수 설정
+   googleForm: 온기 전용 Google Form 자동 접수.
+     action: Google Form formResponse URL / entries: 항목별 entry ID
    formEndpoint: Formspree / Google Apps Script 등 POST 주소(선택).
-     비어 있으면 입력 내용을 이메일(mailto)로 보내는 방식으로 동작합니다.
-   formReady: true — 이메일·문자·전화 상담이 실제로 연결되어 있음.
+   formReady: true — 전화·문자·신청서 접수가 실제로 연결되어 있음.
    ========================================================= */
 const CONFIG = {
-  formEndpoint: "",          // 예: "https://formspree.io/f/xxxxxxx" (비워 두면 이메일로 연결)
+  googleForm: {
+    action: "https://docs.google.com/forms/d/e/1FAIpQLSckBTxe60fowW0dcwG008Ha_FLuJ9_leQEnb89fNeEZzRsHtQ/formResponse",
+    entries: {
+      kind: "entry.76024406",    // 상담 종류
+      name: "entry.790919174",   // 성함
+      phone: "entry.782722356",  // 연락처
+      area: "entry.373626127",   // 방문 지역
+      who: "entry.1950335929",   // 대상
+      memo: "entry.962161698"    // 문의 내용
+    }
+  },
+  formEndpoint: "",          // 예: "https://formspree.io/f/xxxxxxx" (비워 두면 Google Form으로 접수)
   formReady: true,
   email: "loveboy1000@naver.com",
   phone: "042-522-6268",
@@ -1048,10 +1060,33 @@ const CONFIG = {
     const kind = currentKind();
     const name = fName.value.trim();
     const phone = fPhone.value.trim();
-    const useEndpoint = !!(CONFIG.formReady && CONFIG.formEndpoint);
+    const useGoogleForm = !!(CONFIG.googleForm && CONFIG.googleForm.action);
+    const useEndpoint = !useGoogleForm && !!(CONFIG.formReady && CONFIG.formEndpoint);
 
     if (typeof window.gaEvent === 'function') {
-      window.gaEvent('apply_submit', { kind: kind, method: useEndpoint ? 'post' : 'mailto' });
+      window.gaEvent('apply_submit', { kind: kind, method: useGoogleForm ? 'google_form' : (useEndpoint ? 'post' : 'mailto') });
+    }
+
+    if (useGoogleForm) {
+      submitBtn.disabled = true; submitBtn.textContent = '접수 중…';
+      try {
+        const en = CONFIG.googleForm.entries;
+        const fd = new FormData();
+        fd.append(en.kind, kind);
+        fd.append(en.name, name);
+        fd.append(en.phone, phone);
+        fd.append(en.area, fArea.value);
+        fd.append(en.who, fWho.value);
+        fd.append(en.memo, fMemo.value.trim());
+        await fetch(CONFIG.googleForm.action, { method: 'POST', mode: 'no-cors', body: fd });
+        show('ok', '상담·예약 신청이 정상 접수되었습니다. 확인 후 빠르게 연락드리겠습니다.');
+        form.reset(); syncSms();
+      } catch (err) {
+        show('err', '접수 전송에 실패했습니다. 잠시 후 다시 시도해 주세요. 또는 ' + CONFIG.phone + ' · ' + CONFIG.mobile + ' 로 전화·문자 문의해 주세요.');
+      } finally {
+        submitBtn.disabled = false; submitBtn.textContent = '상담·예약 신청';
+      }
+      return;
     }
 
     if (useEndpoint) {
@@ -1071,7 +1106,7 @@ const CONFIG = {
       } catch (err) {
         show('err', '전송에 실패했습니다. 잠시 후 다시 시도해 주세요. 또는 ' + CONFIG.email + ' 으로 내용을 보내주세요.');
       } finally {
-        submitBtn.disabled = false; submitBtn.textContent = '이메일로 상담 신청';
+        submitBtn.disabled = false; submitBtn.textContent = '상담·예약 신청';
       }
       return;
     }
